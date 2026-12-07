@@ -3,6 +3,11 @@
 > **百眼巨人（Argus）**：希腊神话中的多眼守卫，警觉永不眠。
 > 灵元计划第四产品，填补执行层安全空白。
 
+**能力图谱**：[SOMA 自治层](https://github.com/deanhan2026-lang/anima-soma) · [MemGuard 记忆完整性](https://github.com/deanhan2026-lang/anima-memguard) · [mesh-identity 身份锚定](https://github.com/deanhan2026-lang/mesh-identity) · [完整索引](https://github.com/deanhan2026-lang/anima-agent)
+
+> 机器可读的能力声明见 [`capabilities.json`](capabilities.json)。
+
+
 ---
 
 ## 产品定位
