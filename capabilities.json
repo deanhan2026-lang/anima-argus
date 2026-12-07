@@ -1,0 +1,34 @@
+{
+  "spec": "lingyuan-capabilities/v1",
+  "version": "1.0.0",
+  "name": "anima-argus",
+  "one_liner": "Agent-Side WAF——填补智能体执行层安全空白的百眼守卫。",
+  "language": "Python 3",
+  "license": "MIT",
+  "repository": "https://github.com/deanhan2026-lang/anima-argus",
+  "capabilities": [
+    {
+      "id": "execution-layer-guard",
+      "summary": "执行层防护：在工具调用与命令执行边界做拦截与审计",
+      "entrypoint": "见 README",
+      "verify_command": "pytest（见 conftest.py）",
+      "evidence_strength": "reference-implementation",
+      "boundaries": ["执行层防护 ≠ 身份层认证", "不替代 MemGuard 的记忆完整性"]
+    }
+  ],
+  "integration": {
+    "install": "git clone https://github.com/deanhan2026-lang/anima-argus.git",
+    "quickstart": "见 README",
+    "machine_readable_inputs": "执行请求与策略规则",
+    "outputs": "裁决与审计日志"
+  },
+  "honest_boundaries": [
+    "守卫自身也要有人看，避免同命共振",
+    "不产生选择压结论"
+  ],
+  "related": [
+    "https://github.com/deanhan2026-lang/anima-soma",
+    "https://github.com/deanhan2026-lang/anima-memguard",
+    "https://github.com/deanhan2026-lang/mesh-identity"
+  ]
+}
