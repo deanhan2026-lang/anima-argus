@@ -58,7 +58,13 @@ def main():
         return 2
     log = ReceiptLog(os.environ.get("ARGUS_RECEIPT_LOG", "argus_receipts.jsonl"))
     ks = KillSwitch(os.environ.get("ARGUS_KILL_SWITCH", "argus_kill_switch.json"))
-    p = GuardedPipeline(receipt_log=log, kill_switch=ks)
+    signer = None
+    key_file = os.environ.get("ARGUS_KEY_FILE", "").strip()
+    if key_file:
+        from argus.signing import load_or_create_keypair
+        kp = load_or_create_keypair(key_file)
+        signer = {"seed_hex": kp["seed_hex"], "key_id": kp["key_id"]}
+    p = GuardedPipeline(receipt_log=log, kill_switch=ks, signer=signer)
     rc, code = handle(event, p)
     sys.stdout.write(json.dumps(rc, ensure_ascii=False) + "\n")
     sys.stderr.write("argus: %s %s (risk=%s)\n" % (rc.get("verdict"), rc.get("kind"), rc.get("risk_score")))
