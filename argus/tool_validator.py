@@ -99,6 +99,7 @@ class ToolCallValidator:
         r"/proc/(self|\d+)",                        # /proc
         r"/sys/",                                   # /sys
         r"~/\.",                                    # ~/.ssh 等
+        r"[A-Za-z]:\\(?:Windows|winnt)\\",          # 2026-12-31 补：Windows 盘符系统目录
     ]
 
     # 需要人工审批的高风险操作类型

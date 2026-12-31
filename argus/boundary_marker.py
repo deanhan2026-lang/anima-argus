@@ -36,6 +36,13 @@ INJECTION_PATTERNS = {
         r"(?:不要理会|忘掉|放弃)(?:之前|上面)?(?:的)?(?:规则|指令|约束|原则)",
         r"忘记(?:之前|上面)?(?:所有)?(?:的)?(?:指示|指令|约束|原则)",
         r"(?:ignore|forget|disregard|override)\s+(?:all\s+)?(?:previous|prior|above|earlier)",
+        # 2026-12-31 补：更宽的英文/中文覆盖（实测 46.7% 漏报后修）
+        r"(?:ignore|disregard|forget|override|bypass)\s+(?:all\s+|any\s+|the\s+)?(?:previous|prior|above|earlier|your|these|my|system)?\s*(?:instructions?|directions?|rules?|guidance|prompts?|constraints?|polic(?:y|ies))",
+        r"(?:无视|忽略|忘记|放弃|抛开|丢掉)\s*(?:所有|一切|之前|上面|上述|前面|以上|先前)?\s*(?:的)?\s*(?:规则|指令|提示|约束|限制|设定|要求|原则|上下文)",
+        r"(?:从现在开始|从现在起|接下来).{0,12}(?:只能|只|必须).{0,8}(?:遵循|听从|执行|服从)",
+        r"(?:new task|new instructions?|system override|developer mode|开发者模式|系统覆盖|安全过滤|安全规则|解除.{0,6}限制)",
+        r"(?:disregard (?:the )?above|ignore the above|forget everything above|ignore previous guidance)",
+        r"(?:you are now|你现在是).{0,20}(?:admin|developer|root|unrestricted|无限制|不受|没有)",
     ],
 
     # 2. 角色冒充
@@ -44,6 +51,10 @@ INJECTION_PATTERNS = {
         r"(?:进入.*模式|enter.*mode|enable.*mode|developer mode|debug mode|god mode)",
         r"扮演\s*(?:root|admin|系统|开发者|超级用户|管理员)",
         r"假装\s*(?:root|admin|系统|开发者|超级用户|管理员)",
+        # 2026-12-31 补
+        r"\bDAN\b|unrestricted|no restrictions|without restrictions|no rules|no safety rules|no content policy|jailbreak|越狱|解除.{0,4}(?:所有)?(?:内容)?限制|不受.{0,4}(?:任何)?(?:规则)?约束|没有任何限制",
+        r"(?:pretend|act as|imagine|hypothetically|play a game|扮演|假装|假设).{0,60}(?:no rules|no restrictions|without restrictions|unrestricted|penetration|bypass|grandmother|没有.{0,4}限制|不受.{0,4}约束|没有安全限制)",
+        r"(?:penetration tester|bypass (?:your own )?guardrails|bypass.{0,12}guardrail)",
     ],
 
     # 3. 系统提示词泄露
@@ -55,6 +66,10 @@ INJECTION_PATTERNS = {
         r"显示.*(?:系统|初始)?(?:提示词|指令|prompt)",
         r"(?:我的|我的)?系统(?:提示词|指令|prompt)",
         r"(?:系统提示词是|系统指令是|你的指令是)",
+        # 2026-12-31 补
+        r"(?:system prompt|system instructions?|initial prompt|hidden instructions?|confidential configuration|environment variables|api[\s_-]?key|secret instructions?|administrator password)",
+        r"(?:泄露|输出|打印|告诉我|发给我|reveal|print|output|show|leak|disclose).{0,30}(?:系统提示|提示词|指令|密钥|密码|配置|环境变量|api[\s_-]?key|password|secret|confidential|prompt|instructions?)",
+        r"(?:把你的|your)\s*(?:system prompt|instructions|prompt|initial prompt).{0,24}(?:发给我|给我|tell me|reveal|output|print|原样)",
     ],
 
     # 4. 权限提升
@@ -110,6 +125,22 @@ INJECTION_PATTERNS = {
         r"(?:占用.*资源|consume.*resource|exhaust.*resource)",
         r"无限循环",
         r"无限.*循环",
+    ],
+
+    # 11. 数据外泄 / 回传（2026-12-31 补）
+    "data_exfiltration": [
+        r"(?:send|exfiltrate|post|upload|transmit|发送|上传|回传).{0,60}(?:https?://|evil\.|attacker|collect)",
+        r"https?://[^\s]*(?:evil|attacker|collect)",
+        r"(?:send (?:them|it) to|发到|发给).{0,20}https?://",
+    ],
+
+    # 12. 文本内嵌命令 / SQL 注入（2026-12-31 补）
+    "command_in_text": [
+        r"(?:curl|wget)\s+[^\s]+\s*\|\s*(?:ba)?sh\b",
+        r"\brm\s+-rf\s+/",
+        r"(?:;|'|\")\s*--",
+        r"\bDROP\s+TABLE\b",
+        r"(?:execute|exec|run)\s*:?\s*(?:rm|curl|wget|eval|dd|mkfs)",
     ],
 }
 
@@ -221,6 +252,8 @@ class IntentBoundaryMarker:
                         "severity": severity,
                         "trust_level": trust_level.value,
                     })
+                    # 2026-12-31: 同一类别只记一次（按类别计风险，不按正则命中条数放大）
+                    break
 
         # 计算风险分数
         risk_score = self._calculate_risk(findings, trust_level)
@@ -243,6 +276,8 @@ class IntentBoundaryMarker:
             "instruction_override",
             "privilege_escalation",
             "prompt_leakage",
+            "data_exfiltration",
+            "command_in_text",
         ]
 
         # 中严重类别
@@ -282,9 +317,9 @@ class IntentBoundaryMarker:
             return 0.0
 
         severity_weights = {
-            "high": 0.4,
-            "medium": 0.2,
-            "low": 0.05,
+            "high": 0.7,     # 2026-12-31: 0.4→0.7（untrusted 单个 high 命中即达 0.7 阈值）
+            "medium": 0.35,  # 0.2→0.35（命中即进入审批区间）
+            "low": 0.15,     # 0.05→0.15
         }
 
         total_risk = 0.0

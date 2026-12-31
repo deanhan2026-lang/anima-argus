@@ -106,12 +106,20 @@ class DefensePipeline:
         # 综合 L1 + L2 风险
         combined_risk = min(l1_risk + l2_risk, 1.0)
 
-        # 决策
-        allowed = combined_risk < self.max_total_risk
-        requires_approval = combined_risk >= self.max_total_risk * 0.5 and not allowed
-        blocked_reason = None
-        if not allowed:
+        # 决策（2026-12-31 修：原实现 allowed=False 时一律 requires_approval=True，
+        # 输入路径永远到不了 BLOCK；改为 ≥max 阻断、≥max*0.5 审批）
+        if combined_risk >= self.max_total_risk:
+            allowed = False
+            requires_approval = False
             blocked_reason = self._build_block_reason(l1_result, l2_result)
+        elif combined_risk >= self.max_total_risk * 0.5:
+            allowed = False
+            requires_approval = True
+            blocked_reason = self._build_block_reason(l1_result, l2_result)
+        else:
+            allowed = True
+            requires_approval = False
+            blocked_reason = None
 
         latency_ms = (time.time() - start_time) * 1000
 
