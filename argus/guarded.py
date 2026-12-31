@@ -23,11 +23,12 @@ def _verdict(result):
 
 class GuardedPipeline:
     def __init__(self, pipeline=None, receipt_log=None, kill_switch=None,
-                 rule_version="argus-0.1"):
+                 rule_version="argus-0.1", signer=None):
         self.pipeline = pipeline or DefensePipeline()
         self.log = receipt_log          # ReceiptLog | None
         self.ks = kill_switch           # KillSwitch | None
         self.rule_version = rule_version
+        self.signer = signer            # {"seed_hex":..., "key_id":...} | None
 
     # ---- internal ----
     def _emit(self, kind, payload, verdict, risk, findings, extra=None):
@@ -35,7 +36,7 @@ class GuardedPipeline:
         rc = make_receipt(kind, payload, verdict, risk, findings,
                           self.rule_version, prev, extra)
         if self.log:
-            rc = self.log.append(rc)
+            rc = self.log.append(rc, signer=self.signer)
         return rc
 
     def _frozen_receipt(self, kind, payload):
@@ -62,7 +63,7 @@ class GuardedPipeline:
         rc = self._emit("tool_check", payload, _verdict(r), r.risk_score, r.layer_findings)
         return {"result": r, "receipt": rc}
 
-    def verify(self):
+    def verify(self, public_hex=None):
         if not self.log:
             return False, 0, ["no receipt log configured"]
-        return ReceiptLog.verify_chain(self.log.path)
+        return ReceiptLog.verify_chain(self.log.path, public_hex)
