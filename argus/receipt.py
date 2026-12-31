@@ -76,19 +76,24 @@ class ReceiptLog:
     def head(self):
         return self._head
 
-    def append(self, receipt):
-        """把回执接到链尾（填 prev 并重算 receipt_sha256），返回写入的回执。"""
-        body = {k: v for k, v in receipt.items() if k != "receipt_sha256"}
+    def append(self, receipt, signer=None):
+        """把回执接到链尾（填 prev 并重算 receipt_sha256），返回写入的回执。
+        signer: 可选 {"seed_hex":..., "key_id":...} → 追加 Ed25519 签名 sig。"""
+        body = {k: v for k, v in receipt.items() if k not in ("receipt_sha256", "sig")}
         body["prev_receipt_sha256"] = self._head
         body["receipt_sha256"] = digest(body)
+        if signer:
+            from argus.signing import sign_receipt  # 延迟导入避免循环
+            body = sign_receipt(body, signer["seed_hex"], signer.get("key_id", ""))
         with open(self.path, "a", encoding="utf-8", newline="\n") as f:
             f.write(canonical_json(body) + "\n")
         self._head = body["receipt_sha256"]
         return body
 
     @staticmethod
-    def verify_chain(path):
-        """离线复算：返回 (ok, n, problems)。"""
+    def verify_chain(path, public_hex=None):
+        """离线复算：返回 (ok, n, problems)。
+        public_hex 给出时：强制每条必须有有效 Ed25519 签名（sig）。"""
         problems = []
         n = 0
         prev = ""
@@ -104,10 +109,14 @@ class ReceiptLog:
                     problems.append("line %d: bad json (%s)" % (i, e))
                     continue
                 n += 1
-                body = {k: v for k, v in r.items() if k != "receipt_sha256"}
+                body = {k: v for k, v in r.items() if k not in ("receipt_sha256", "sig")}
                 if digest(body) != r.get("receipt_sha256"):
                     problems.append("line %d: receipt_sha256 mismatch" % i)
                 if r.get("prev_receipt_sha256", "") != prev:
                     problems.append("line %d: prev mismatch" % i)
+                if public_hex:
+                    from argus.signing import verify_receipt
+                    if not verify_receipt(r, public_hex):
+                        problems.append("line %d: signature missing/invalid" % i)
                 prev = r.get("receipt_sha256", "")
         return (len(problems) == 0), n, problems
